@@ -139,10 +139,6 @@ export default function LoginPage() {
             Create new account
           </Link>
         </p>
-        <p className="mt-3 text-center text-sm text-slate-500">
-          Need to verify your email?{" "}
-          <Link href="/verify-email" className="font-semibold text-brand-600 hover:underline">Enter code</Link>
-        </p>
       </div>
     </div>
   );
