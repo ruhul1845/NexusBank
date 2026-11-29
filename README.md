@@ -26,6 +26,7 @@ NexusBank is a full-stack, production-oriented Digital Banking Management System
   - Final Loan Approval (triggers atomic disbursement + amortization schedule + email) and Rejection.
   - Bank-wide financial settings (daily limits, single transaction caps, minimum balance, transfer fee %, suspicious threshold).
 - **Bonus Features Included**:
+  - Six-digit email verification code for self-service registration (10-minute expiry, five attempts, 60-second resend cooldown).
   - Downloadable PDF Transaction Receipts & PDF/CSV Account Statements (`jspdf` + `jspdf-autotable`).
   - Automatic Email Alerts via Nodemailer (`src/lib/mailer.ts`) + In-App Notification Center.
   - Rule-based Suspicious Transaction Detection (`evaluateSuspiciousTransaction`).
@@ -110,7 +111,7 @@ Configured in `.env` (see `.env.example`):
 - `DATABASE_URL`: PostgreSQL connection string (Prisma Postgres).
 - `NEXTAUTH_SECRET`: Secret key for signing NextAuth JWTs.
 - `NEXTAUTH_URL`: Application base URL (`http://localhost:3000` locally).
-- `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`: Optional SMTP credentials for Nodemailer transaction emails (falls back to console logging + in-app notifications when blank).
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`: SMTP settings for Nodemailer. Live SMTP delivery and `NEXTAUTH_SECRET` are required for self-service registration; transaction alerts still fall back to in-app notifications when SMTP is unavailable. Set `EMAIL_FROM` to an address accepted by your SMTP provider.
 
 ---
 
@@ -135,7 +136,7 @@ Configured in `.env` (see `.env.example`):
    ```
 6. Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-*(Optional: Add your Gmail App Password or Mailtrap credentials to `SMTP_*` in `.env` to send live emails on every transaction.)*
+Self-service registration sends a code to the new email address. Enter it at `/verify-email` before signing in. If delivery fails or the code expires, use **Send a new code** on that page. Existing users and staff-created customers remain email verified when the new `emailVerified` column is added with its default value.
 
 ---
 

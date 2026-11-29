@@ -33,12 +33,16 @@ export default function RegisterPage() {
         body: JSON.stringify(form),
       });
       const data = await res.json();
+      if (data.verificationRequired) {
+        router.push(`/verify-email?email=${encodeURIComponent(form.email.trim())}${res.ok ? "" : "&delivery=failed"}`);
+        return;
+      }
       if (!res.ok) {
         setError(data.error || "Registration failed");
         setLoading(false);
         return;
       }
-      router.push("/login");
+      router.push("/verify-email");
     } catch {
       setError("Network error while registering");
       setLoading(false);
@@ -181,6 +185,10 @@ export default function RegisterPage() {
         </form>
 
         <p className="mt-5 text-center text-sm text-slate-500">
+          Have a verification code?{" "}
+          <Link href="/verify-email" className="font-semibold text-brand-600 hover:underline">Verify email</Link>
+        </p>
+        <p className="mt-3 text-center text-sm text-slate-500">
           Already have an account?{" "}
           <Link href="/login" className="font-semibold text-brand-600 hover:underline">
             Sign in

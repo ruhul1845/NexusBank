@@ -3,7 +3,13 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { generateAccountNumber } from "@/lib/banking";
-import { notifyUserWithEmail } from "@/lib/mailer";
+import {
+  CODE_LIFETIME_MS,
+  deliverVerificationCode,
+  emailIsConfigured,
+  newVerificationCode,
+  releaseFailedDelivery,
+} from "@/lib/email-verification";
 
 const registerSchema = z.object({
   name: z.string().min(2, "Full name must be at least 2 characters"),
@@ -30,6 +36,10 @@ export async function POST(req: Request) {
     const { name, email, password, phone, address, transactionPin, accountType } = parsed.data;
     const normalizedEmail = email.toLowerCase().trim();
 
+    if (!emailIsConfigured()) {
+      return NextResponse.json({ error: "Email verification is not configured. Please contact support." }, { status: 503 });
+    }
+
     const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     if (existing) {
       return NextResponse.json({ error: "An account with this email already exists." }, { status: 409 });
@@ -39,6 +49,8 @@ export async function POST(req: Request) {
     const transactionPinHash = await bcrypt.hash(transactionPin, 10);
     const settings = await prisma.bankSettings.findUnique({ where: { id: "default" } });
 
+    let verificationCode = "";
+    let verificationHash = "";
     const created = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
         data: {
@@ -50,7 +62,20 @@ export async function POST(req: Request) {
           role: "CUSTOMER",
           status: "ACTIVE",
           isVerified: false,
+          emailVerified: false,
           transactionPinHash,
+        },
+      });
+
+      const verification = newVerificationCode(user.id);
+      verificationCode = verification.code;
+      verificationHash = verification.codeHash;
+      await tx.emailVerification.create({
+        data: {
+          userId: user.id,
+          codeHash: verification.codeHash,
+          expiresAt: new Date(Date.now() + CODE_LIFETIME_MS),
+          sentAt: new Date(),
         },
       });
 
@@ -70,23 +95,19 @@ export async function POST(req: Request) {
       return { user, account };
     });
 
-    await notifyUserWithEmail({
-      userId: created.user.id,
-      email: created.user.email,
-      name: created.user.name,
-      title: "Welcome to NexusBank",
-      message: `Your ${accountType} account (${created.account.accountNumber}) has been opened.`,
-      type: "SECURITY",
-      details: {
-        "Account Number": created.account.accountNumber,
-        "Account Type": accountType,
-        Status: "Active",
-      },
-    });
+    const delivered = await deliverVerificationCode(created.user.email, verificationCode);
+    if (!delivered) {
+      await releaseFailedDelivery(created.user.id, verificationHash);
+      return NextResponse.json(
+        { error: "Account created, but the verification email could not be sent. Please retry sending the code.", verificationRequired: true, email: created.user.email },
+        { status: 503 }
+      );
+    }
 
     return NextResponse.json(
       {
-        message: "Registration successful",
+        message: "Verification code sent. Check your email to complete registration.",
+        verificationRequired: true,
         user: { id: created.user.id, name: created.user.name, email: created.user.email },
         accountNumber: created.account.accountNumber,
       },

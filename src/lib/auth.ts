@@ -44,6 +44,10 @@ export const authOptions: NextAuthOptions = {
           throw new Error("Invalid email or password.");
         }
 
+        if (!user.emailVerified) {
+          throw new Error("Please verify your email before signing in. Request a new code on the verification page if needed.");
+        }
+
         return {
           id: user.id,
           name: user.name,

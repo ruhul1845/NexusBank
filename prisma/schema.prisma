@@ -97,6 +97,7 @@ model User {
   role               Role          @default(CUSTOMER)
   status             UserStatus    @default(ACTIVE)
   isVerified         Boolean       @default(false)
+  emailVerified      Boolean       @default(true)
   transactionPinHash String?
   twoFactorEnabled   Boolean       @default(false)
   createdAt          DateTime      @default(now())
@@ -107,6 +108,16 @@ model User {
   depositWithdrawals DepositWithdrawalRequest[] @relation("CustomerRequests")
   processedRequests  DepositWithdrawalRequest[] @relation("ProcessedByStaff")
   notifications      Notification[]
+  emailVerification  EmailVerification?
+}
+
+model EmailVerification {
+  userId     String   @id
+  codeHash   String
+  expiresAt  DateTime
+  sentAt     DateTime
+  attempts   Int      @default(0)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model BankAccount {
